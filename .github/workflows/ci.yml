@@ -16,24 +16,29 @@ concurrency:
 
 jobs:
   cpp:
-    name: C++ (${{ matrix.compiler }})
-    runs-on: ubuntu-24.04
+    name: C++ (${{ matrix.compiler }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {cc: gcc, compiler: g++}
-          - {cc: clang, compiler: clang++}
+          - {os: ubuntu-24.04, cc: gcc, compiler: g++, fused: 'OFF'}
+          - {os: ubuntu-24.04, cc: clang, compiler: clang++, fused: 'OFF'}
+          - {os: macos-15, cc: clang, compiler: clang++, fused: 'ON'}
     steps:
       - uses: actions/checkout@v4
       - name: Configure
         run: >-
           cmake -S solver -B build -DCMAKE_BUILD_TYPE=Release
+          -DSABRA_DTLES_FUSED=${{ matrix.fused }}
           -DCMAKE_C_COMPILER=${{ matrix.cc }}
           -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}
       - name: Build
         run: cmake --build build --parallel 2
+      - name: Require the Apple Clang comparison on the fused runner
+        if: matrix.fused == 'ON'
+        run: cmake --build build --target dtles_fused_tests
       - name: Test core and C API
         run: ctest --test-dir build --output-on-failure
 

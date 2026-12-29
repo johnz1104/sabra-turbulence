@@ -3,7 +3,9 @@
 //
 // Shells n=1..N have k_n=2^n. Shells -1 and 0 are prescribed, and
 // shells N+1 and N+2 are zero. Each shell has its own local time.
-// Compile with -ffp-contract=off and without -ffast-math.
+// Compile with -ffp-contract=off and without -ffast-math. Define
+// SABRA_DTLES_FUSED=1 consistently across translation units to reproduce
+// the two contractions in the Apple Clang arm64 reference build.
 
 #pragma once
 
@@ -114,7 +116,11 @@ inline double turnover(const Workspace& u, int n, int N) {
   double sum = 0.0;
   for (int m = n - 2; m <= N; ++m) {
     const auto z = u.get(m);
+#if defined(SABRA_DTLES_FUSED) && SABRA_DTLES_FUSED
+    sum += std::fma(z.re, z.re, z.im * z.im);
+#else
     sum += z.re * z.re + z.im * z.im;
+#endif
   }
   return sum > 0.0 ? 1.0 / (std::ldexp(1.0, n) * std::sqrt(sum))
                    : std::numeric_limits<double>::infinity();
@@ -142,7 +148,11 @@ inline void implicit_pair(Workspace& u, int n, int N, double dt) {
   const Value offset = product(scale(2.0, a), {left.re + right.re, left.im + right.im});
   const Value c0{2.0 * x.re + offset.re, 2.0 * x.im + offset.im};
   const Value wc = product(w, conj(c0));
+#if defined(SABRA_DTLES_FUSED) && SABRA_DTLES_FUSED
+  const double denominator = std::fma(s, s, -product(w, conj(w)).re);
+#else
   const double denominator = s * s - product(w, conj(w)).re;
+#endif
   const Value p{(s * c0.re + wc.re) / denominator, (s * c0.im + wc.im) / denominator};
   const Value bp = product(beta, p);
   const Value ap = product(alpha, conj(p));
