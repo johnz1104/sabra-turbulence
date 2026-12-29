@@ -8,3 +8,6 @@ import Research.STPR.Diagnostics
 import Research.STPR.RK4
 import Research.STPR.EnergyDefect
 import Research.STPR.Counterexamples
+import Research.DTLES.Pair
+import Research.DTLES.Energy
+import Research.DTLES.TimeLattice
